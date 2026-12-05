@@ -1,8 +1,8 @@
-# mobile 变更清单（截至 v1.2.1 Turbo）
+# Mobile-Island 变更清单（截至 1.3.0.6）
 
 > 单文件 Win32 C++ 课堂上下课提醒程序（灵动岛样式）。
 > 本文合并 v1.1 与 v1.2 两份记录；v1.1 的原始明细在 `CHANGELOG-v1.1.md`。
-> v1.2 Turbo 是 v1.2 分出来的减法支线，源码在 `turbo.cpp`。
+> 三个系列：**V1.3 主线**（`Mobile1.3.cpp` + `sideanim.dll`）、**v1.2 Turbo**（`turbo.cpp`）、**v1.2 主线**（`mobile.cpp`）。
 
 ---
 
@@ -14,6 +14,84 @@
 | **v1.2** | 设置界面 + 铃声 | 左侧导航分页、每节课独立铃声、AI 岛页、若干视觉与 bug 修复 |
 | **v1.2 Turbo** | 减法支线 | 删 AI 岛与多岛并行、修触控点击、天空跟日出日落、性能优化（exe 2.1 MB → 449 KB） |
 | **v1.2.1 Turbo** | 热修 + 考试模式 | 云改回正弦带、没勾的节不再响、考试模式（禁岛禁声）、下课课表原地换字 |
+| **V1.3** | 超级岛 + 课表 GUI | 副岛动画 DLL、Excel 课表导入、超级岛、选项卡与独立课表窗口、手动倒计时、自启动加固 |
+
+---
+
+# V1.3（1.3.0.6，2026-12-05）
+
+主程序 `Mobile1.3.cpp` + 侧岛动画 DLL `sideanim.dll`。版本号冻结在 **1.3.0.6**。
+
+## 2026-12-02 · 开机自启动加固
+
+| 改动 | 位置 | 说明 |
+|---|---|---|
+| 自启动目标改为安装目录 | `ToggleAutoStart()` | 原来登记「正在运行的 exe」，从桌面/U 盘点开启会指向便携副本，文件夹一挪即失效；现统一写 `%LOCALAPPDATA%\IslandAlarm\islands.exe` |
+| 开关按路径比对 | `ToggleAutoStart()` | 原来只看 Run 值是否存在；指向旧路径的陈旧项会被判为「已开启」，点一下反而删除。现解析引号内路径，同路径才关，否则覆盖 |
+| 启动自修复 | 新增 `RepairAutoStart()`，`WinMain` 中调用 | 安装目录那份启动时若发现 Run 值指向别处，改回自身；便携版不碰 |
+| 系统禁用检测 | `StartupApprovedState()` / `StartupApprovedEnable()` | 读取 `Explorer\StartupApproved\Run` 首字节，奇数=被任务管理器禁用；点开启时写回 `0x02` 并提示 |
+| 托盘图标重试 | `CreateTrayIcon()` + `WM_TIMER 40` | `Shell_NotifyIcon` 失败（开机抢在 Explorer 前）时每 2s 重试，最多 15 次 |
+
+## 2026-12-05 · 超级岛（新形态）
+
+| 改动 | 位置 | 说明 |
+|---|---|---|
+| 新增形态 | `bool sp`、`SUPER_WIDTH/HEIGHT/Y` | 560×28、贴顶 y=0、胶囊圆角 14 |
+| 显示/切换 | `ToggleSuperForm()`；`ShowNotch()` 几何按 `sp` 取值；`MODE_NOTCH_IN` 分支按 `sp` 取目标尺寸 | 复用迷你岛的 IN/HOLD 状态机，双击在超级岛与迷你岛之间切换 |
+| 渐变底色 | `DrawIsland()` 颜色段 | 水平渐变（左 `#3A8CFF` → 右 `#0A2C6E` 量级），跳过天空/月亮 |
+| 秒级时间 | `DrawIsland()` 文本段 | `HH:MM:SS`，8 位逐位翻页；`refH` 跟随当前岛高，切换不跳字 |
+| 每秒重绘 | `WM_TIMER 42` | 秒变化时重绘；翻页由主循环 16ms 接管 |
+| 双击判定 | `TryTapIsland()` 拆分出 `TapBody()` | 首击挂 250ms 定时器（41）；第二击在 60–250ms 内且位置接近 → 切形态；60ms 内视为 pointer+鼠标重复消息丢弃 |
+| 限制 | `ToggleSuperForm()` | 考试模式、播放器形态下不切换 |
+
+## 2026-12-05 · 动画
+
+| 改动 | 位置 | 说明 |
+|---|---|---|
+| 颜色过渡 | 新增 `spMix/spMix0/spMixT`，`AnimTick` 的 `TO_BIG/TO_MINI` 分支推进；`DrawIsland` 在底色算完后按 `spMix` 混入渐变 | 形态切换时颜色渐变而非硬切；`spMix<0.5` 才画星星月亮 |
+| 秒针级联 | `drawTimeFlip` 改动检测段 | 从右往左给 `stT0` 赋值：右侧位先走，左侧位延后 `dur/4`；等待期冻结旧字符 |
+| 跳秒开关 | 全局 `secJump`；`drawTimeFlip` 入口 `if (secJump) dur=1` | 全局生效（大岛/迷你岛/倒计时/超级岛） |
+| 开关入口 | 设置 → 主题 → 「秒针动画」单选（ID `2120/2121`）；`SetSyncControls` 同步；注册表 `SecJump` | 早期放在托盘二级菜单，按用户要求移入 GUI |
+| 开始倒计时的变身 | `TabWndProc` 开始分支 | 大岛上直接走 `MODE_TO_MINI`，不再「先收出屏幕再弹」 |
+
+## 2026-12-05 · 课表选项卡与课表 GUI
+
+| 改动 | 位置 | 说明 |
+|---|---|---|
+| 选项卡条 | 新窗口类 `MobileTabWnd`；`ShowSchedTabs()` / `UpdateSchedTabs()`；`WM_TIMER 44`（200ms） | 与课表岛同宽、32px 高、圆角；左右两半「课表」「倒计时」 |
+| 触发标志 | `gTabsWant`，在 `TapBody` 单击入口置位 | 课表岛与「今天没课了」都带选项卡（周六走的是后者，不经过 `ShowScheduleIsland`） |
+| 课表 GUI | 新窗口类 `MobileTTWnd` + `TTPaint()` | 1000×700、只读；周一~周五 × 节次/时间；当前节金色高亮；标题与表头分离（`y0=96`） |
+| 位置跟随 | `UpdateSchedTabs()` | 跟随 `islandX/islandY`，岛收回即隐藏 |
+| 续命策略 | 同上 | 仅当倒计时编辑器打开（`gTabMode==1`）才刷新 `hideAtMs`；仅看课表时 5 秒照常收回 |
+
+## 2026-12-05 · 手动倒计时
+
+| 改动 | 位置 | 说明 |
+|---|---|---|
+| 设置面板 | `TabWndProc` + `WM_PAINT`（`gTabMode==1`）；`TabH()`/`TabResize()` | 190px 深色面板；四位数字（分十/分个/秒十/秒个），每位上方 `+`、下方 `−`；左下「停止」「重置」，右下绿色「▶ 开始」 |
+| 取值范围 | `gCdSec` | 0–3599（59:59），默认 300 |
+| 启动 | 面板开始分支 | 迷你岛态：原地 `MODE_TO_BIG` 成 320×56；大岛态：`MODE_TO_MINI` 直接变身；空屏：`ShowMiniIsland()` |
+| 运行显示 | `g_cdManual` + `rr`；`MiniHoldTick()` 强制 `nt=false; pp=true` | 小岛显示「⏱ + MM:SS」+ 实时时间副岛，与自动倒计时一致 |
+| 停止（岛上） | `DrawIsland` 右侧绘制红色 ×；`TapBody` 命中 | `islandX+islandW-40 … -12`，纵向中心 ±14；停止后 `HideMiniIsland()` |
+| 停止（面板） | `TabWndProc`「停止」 | 停止并收起面板；「重置」只恢复 05:00 |
+| 修复启动竞态 | `gCdStartPending` 移出闹钟 `for` 循环 | 原逻辑嵌在 `for (const auto& alarm : jj)` 内，周末无闹钟时不执行，永远切不到小岛 |
+
+## 2026-12-05 · 天气与地形
+
+| 改动 | 位置 | 说明 |
+|---|---|---|
+| 雨滴分布 | `SkyBuild` 的 `dropX` | 原用 `(i*3571)%991` 散列，34 个样本挤在一侧；改为按数量均分岛宽 + ±3px 抖动 |
+| 星星绘制条件 | `DrawIsland` | `SkyOverlay` 只在 `spMix<0.5` 时绘制（超级岛渐变态不画星空） |
+
+## 2026-12-05 · 其它
+
+- 移除托盘里的「秒针：滚动/跳秒」菜单项（改入 GUI 主题页）。
+- `WM_TIMER` 新增 40/41/42/44 四个分支，均与既有 1–4 动画定时器隔离。
+- **发版前修**：自安装原来只搬 exe 和媒体文件，不搬 `sideanim.dll` —— 新机器双击新版会被装到空目录然后启动失败。现在 dll 随行（覆盖），`sideanim.ini` 仅在目标缺失时拷贝；若 dll 仍拷不过去则原地按便携版运行，不再切目录。
+
+## 已知未完成
+
+副岛随机不弹、雾/雨天星星、大岛↔迷你岛字体颤、倒计时归零变金 1 秒、大岛吞副岛、动画曲度统一。
 
 ---
 

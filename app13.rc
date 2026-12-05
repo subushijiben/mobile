@@ -1,0 +1,36 @@
+#pragma code_page(65001)
+#include <windows.h>
+
+1 ICON "app.ico"
+1 24 "app.manifest"
+
+// ===== V1.3（主线）的资源 =====
+// 图标和 manifest 与 Turbo 共用 —— 三个系列是同一个程序，别搞得像三个产品。
+// ⚠️ 自安装只在 FILEVERSION 大于安装目录里那份时才覆盖（见 ExeFileVersion）。
+//    版本冻结在 1.3.0.6，不要随手改。
+
+1 VERSIONINFO
+FILEVERSION     1,3,0,6
+PRODUCTVERSION  1,3,0,6
+FILEOS          0x40004
+FILETYPE        0x1
+BEGIN
+  BLOCK "StringFileInfo"
+  BEGIN
+    BLOCK "080404b0"
+    BEGIN
+      VALUE "CompanyName",      "Mobile-Island"
+      VALUE "FileDescription",  "Mobile-Island V1.3"
+      VALUE "FileVersion",      "1.3.0.6"
+      VALUE "InternalName",     "Mobile-Island"
+      VALUE "LegalCopyright",   "Copyright (C) 2026"
+      VALUE "OriginalFilename", "mobile-v1.3.exe"
+      VALUE "ProductName",      "Mobile-Island V1.3"
+      VALUE "ProductVersion",   "1.3.0.6"
+    END
+  END
+  BLOCK "VarFileInfo"
+  BEGIN
+    VALUE "Translation", 0x804, 1200
+  END
+END
